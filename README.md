@@ -209,5 +209,6 @@ No license file is currently included. All rights remain with the respective cop
 **Built for people who like small automations that make everyday devices more useful.**
 
 <sub>Earbuds Lock Controller · Windows · Python</sub>
+Made with ❤️ by Notatekuru
 
 </div>
