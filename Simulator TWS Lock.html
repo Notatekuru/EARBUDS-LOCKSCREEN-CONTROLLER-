@@ -1,0 +1,374 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Simulator TWS Lock</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: dua kolom. Kiri = perangkat + config, kanan = monitor PC + status + log. Satu kolom di layar sempit. */
+:root{
+  --bg:#eef1f4; --surface:#fff; --surface2:#f5f7f9; --line:#d9dfe5; --fg:#16202a; --muted:#5d6b78;
+  --accent:#0b7a8f; --accent-fg:#fff; --ok:#17803d; --warn:#a15c07; --bad:#c0362c;
+  --screen:#0f1720; --screen-fg:#e8eef4;
+  --f-head:'Space Grotesk',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1419; --surface:#161e25; --surface2:#1c262e; --line:#2a3640; --fg:#e6edf2; --muted:#93a1ad;
+  --accent:#34c3d9; --accent-fg:#05222a; --ok:#4ade80; --warn:#f5b04a; --bad:#ff7b6f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1419; --surface:#161e25; --surface2:#1c262e; --line:#2a3640; --fg:#e6edf2; --muted:#93a1ad;
+  --accent:#34c3d9; --accent-fg:#05222a; --ok:#4ade80; --warn:#f5b04a; --bad:#ff7b6f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--f-body);
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto}
+h1{font:700 26px/1.15 var(--f-head);margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 18px;max-width:68ch}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card h2{font:600 11px/1 var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:500 13px var(--f-body);background:var(--surface2);color:var(--fg);border:1px solid var(--line);
+  border-radius:8px;padding:8px 12px;cursor:pointer;min-height:36px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dev{display:flex;gap:10px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin-bottom:6px}
+.dev:has(input:checked){border-color:var(--accent);background:var(--surface2)}
+.dev.off{opacity:.5;cursor:not-allowed}
+.dev b{font-weight:600}.dev small{display:block;color:var(--muted);font-size:12px}
+.sw{display:flex;gap:8px;align-items:center;margin:10px 0 0;color:var(--muted);font-size:13px}
+.pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pill{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface2)}
+.pill span{display:block;font-size:11px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.pill b{font:600 14px var(--f-head)}
+.pill.on b{color:var(--ok)}.pill.off b{color:var(--muted)}.pill.bad b{color:var(--bad)}
+.monitor{background:#222c35;border-radius:12px;padding:10px 10px 14px}
+.screen{position:relative;aspect-ratio:16/10;max-width:100%;border-radius:6px;overflow:hidden;background:var(--screen);color:var(--screen-fg)}
+.desk{position:absolute;inset:0;background:linear-gradient(135deg,#17384a,#0f1c28 60%,#1d2f3a)}
+.desk .ico{position:absolute;left:14px;top:14px;font:12px var(--f-body);opacity:.8}
+.win{position:absolute;left:12%;top:18%;width:58%;background:#f6f7f8;color:#222;border-radius:6px;box-shadow:0 8px 24px #0008;overflow:hidden;font:12px var(--f-body)}
+.win .tb{background:#dfe3e7;padding:5px 8px;font-weight:600}.win .bd{padding:10px;min-height:60px}
+.lock{position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,#2a4a5c,#0a1118 70%);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:6px;transition:opacity .35s;text-align:center;padding:8px}
+.lock .t{font:700 clamp(28px,7vw,54px)/1 var(--f-head)}.lock .d{opacity:.8;font-size:12px}
+.lock[hidden]{display:none!important}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:fl .5s}@keyframes fl{0%{opacity:.8}100%{opacity:0}}
+.key{font:500 12px var(--f-mono);background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.log{font:12px/1.55 var(--f-mono);background:var(--screen);color:var(--screen-fg);border-radius:8px;padding:10px 12px;height:240px;overflow:auto}
+.log div{white-space:pre-wrap;word-break:break-word}.log .t{color:#7e8e9b}.log .e{color:#ff8f84}.log .g{color:#6ee7a0}.log .y{color:#f5c26b}.log .w{color:#8fb8ff}
+.bar{height:4px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.player{display:flex;gap:10px;align-items:center}
+.player .n{font:600 15px var(--f-head)}.player .s{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+.tw{overflow-x:auto}
+th{font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:4px 6px}
+td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:middle}
+select,input[type=text],input[type=number]{font:13px var(--f-body);background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 6px;max-width:100%}
+input[type=number]{width:62px}
+.hint{color:var(--muted);font-size:12px;margin:10px 0 0}
+@media (prefers-reduced-motion:reduce){.flash.go{animation:none}.lock{transition:none}}
+.btn.primary .key{background:transparent;border-color:currentColor;color:inherit}
+.task{position:absolute;left:0;right:0;bottom:0;height:9%;min-height:14px;background:#0a1118d9;display:flex;align-items:center;gap:6px;padding:0 8px}
+.task i{width:10px;height:10px;border-radius:2px;background:#4aa3ff;display:block}.task i+i{background:#ffffff40}
+td select{min-width:0}.cfg{margin-top:16px}
+</style>
+<div class="wrap">
+<h1>Simulator TWS Lock</h1>
+<p class="sub">Ini tiruan logika <span class="key">tws_lock_controller.py</span>. Sambungkan earbuds, ganti output suara, ketuk gestur, dan lihat kapan layar PC terkunci. Controller membaca perangkat setiap 2 detik, sama seperti skripnya.</p>
+<div class="grid">
+ <div class="col">
+  <section class="card">
+   <h2>Output suara Windows</h2>
+   <label class="dev" id="row-spk"><input type="radio" name="out" id="out-spk" value="spk" checked><span><b>Speaker laptop</b><small>Realtek Audio</small></span></label>
+   <label class="dev" id="row-tws"><input type="radio" name="out" id="out-tws" value="tws"><span><b>Headphones (soundcore R560i)</b><small id="tws-small">Earbuds TWS</small></span></label>
+   <label class="dev" id="row-iem"><input type="radio" name="out" id="out-iem" value="iem"><span><b>Headset / IEM kabel</b><small>Jack 3.5 mm, tanpa tombol gestur</small></span></label>
+   <label class="sw"><input type="checkbox" id="tws-conn" checked> Earbuds R560i tersambung Bluetooth</label>
+   <label class="sw"><input type="checkbox" id="req-def" checked> <span><span class="key">require_default_output</span> aktif (fitur hanya jalan jika TWS jadi output utama)</span></label>
+  </section>
+  <section class="card">
+   <h2>Gestur di earbuds</h2>
+   <div class="row" style="margin-bottom:10px">
+    <label for="g2map" style="color:var(--muted)">Double-tap di aplikasi Soundcore mengirim</label>
+    <select id="g2map"><option>next track</option><option>previous track</option><option>play/pause media</option></select>
+   </div>
+   <div class="row">
+    <button class="btn" id="g1" type="button">Ketuk 1x</button>
+    <button class="btn primary" id="g2" type="button">Double-tap</button>
+    <button class="btn" id="g3" type="button">Ketuk 3x</button>
+   </div>
+   <p class="hint">Ketuk 1x mengirim <span class="key">play/pause media</span>, ketuk 3x mengirim <span class="key">previous track</span>. Earbuds hanya mengirim tombol saat tersambung.</p>
+   <div class="player" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+    <div><div class="n" id="trk">Lagu 1</div><div class="s" id="trkstate">Sedang diputar</div></div>
+   </div>
+   <p class="hint" id="lastkey">Belum ada tombol media yang masuk.</p>
+  </section>
+ </div>
+ <div class="col">
+  <section class="card">
+   <h2>Layar PC</h2>
+   <div class="monitor"><div class="screen">
+    <div class="desk"><span class="ico">Desktop Windows</span><div class="task"><i></i><i></i><i></i></div>
+     <div class="win" id="win" hidden><div class="tb">Untitled - Notepad</div><div class="bd">Dibuka oleh aksi <b>run</b>.</div></div></div>
+    <div class="flash" id="flash"></div>
+    <div class="lock" id="lock" hidden><div class="t" id="locktime">20:48</div><div class="d">Terkunci. Masukkan PIN untuk membuka.</div></div>
+   </div></div>
+   <div class="row" style="margin-top:12px">
+    <button class="btn" id="unlock" type="button" disabled>Buka kunci (PIN)</button>
+    <button class="btn primary" id="toggle" type="button">Toggle <span class="key">Ctrl+Alt+F12</span></button>
+   </div>
+  </section>
+  <section class="card">
+   <h2>Status controller</h2>
+   <div class="pills">
+    <div class="pill" id="p-dev"><span>TWS</span><b>-</b></div>
+    <div class="pill" id="p-man"><span>Toggle manual</span><b>-</b></div>
+    <div class="pill" id="p-act"><span>Kunci via TWS</span><b>-</b></div>
+    <div class="pill" id="p-reg"><span>Hotkey terdaftar</span><b>-</b></div>
+   </div>
+   <div class="bar" title="Putaran baca perangkat"><i id="pollbar"></i></div>
+  </section>
+  <section class="card">
+   <h2>Log</h2>
+   <div class="log" id="log" role="log" aria-live="polite"></div>
+   <div class="row" style="margin-top:10px"><button class="btn" id="clearlog" type="button">Bersihkan log</button></div>
+  </section>
+ </div>
+</div>
+<section class="card cfg">
+ <h2>tws_config.json</h2>
+ <div class="tw"><table><thead><tr><th>Aktif</th><th>Trigger</th><th>Aksi</th><th>Isi</th><th>Suppress</th><th>Jeda (dtk)</th></tr></thead><tbody id="cfgbody"></tbody></table></div>
+ <div class="row" style="margin-top:12px">
+  <button class="btn primary" id="cfgsave" type="button">Simpan config</button>
+  <button class="btn" id="cfgreset" type="button">Kembalikan default</button>
+ </div>
+ <p class="hint">Setelah disimpan, controller memuat ulang config tanpa restart (pada putaran berikutnya, paling lama 2 detik).</p>
+</section>
+</div>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const DEFAULT_CFG = {
+  require_default_output:true, poll_interval_sec:2, toggle_hotkey:'ctrl+alt+f12',
+  bindings:[
+    {trigger:'next track', action:'lock', keys:'', suppress:true, cooldown_sec:1.5, enabled:true},
+    {trigger:'previous track', action:'hotkey', keys:'win+d', suppress:true, cooldown_sec:1, enabled:false},
+    {trigger:'play/pause media', action:'run', keys:'notepad.exe', suppress:false, cooldown_sec:1, enabled:false}
+  ]
+};
+let saved = clone(DEFAULT_CFG), cfg = clone(saved), cfgDirty = false;
+
+// Dunia luar (Windows dan perangkat)
+const world = {tws:true, output:'spk', locked:false, track:1, playing:true};
+
+// Controller (padanan class Controller di Python)
+const C = {userEnabled:true, devicePresent:false, registered:[], wasActive:null, lastFire:{}, lastIter:performance.now()};
+let timer = null;
+
+function stamp(){ const d=new Date(); return [d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':'); }
+function log(msg, cls){
+  const box = $('log'), el = document.createElement('div');
+  el.innerHTML = '<span class="t">'+stamp()+'</span>  ' + (cls?'<span class="'+cls+'"></span>':'');
+  if(cls) el.lastChild.textContent = msg; else el.appendChild(document.createTextNode(msg));
+  box.appendChild(el); box.scrollTop = box.scrollHeight;
+  while(box.childNodes.length > 200) box.removeChild(box.firstChild);
+}
+const isActive = () => C.userEnabled && C.devicePresent;
+
+function twsConnected(){
+  if(!world.tws) return false;
+  return cfg.require_default_output ? world.output === 'tws' : true;
+}
+function pollDevice(){
+  const present = twsConnected();
+  if(present !== C.devicePresent){
+    C.devicePresent = present;
+    log('TWS ' + (present ? 'terdeteksi sebagai output audio aktif' : 'tidak aktif / bukan output utama'));
+  }
+}
+function registerBindings(){ C.registered = cfg.bindings.filter(b => b.enabled && b.trigger); }
+function sync(){
+  const want = isActive();
+  if(want && !C.regDone){ registerBindings(); C.regDone = true; }
+  else if(!want && C.regDone){ C.registered = []; C.regDone = false; }
+  if(want !== C.wasActive){
+    C.wasActive = want;
+    log(want ? 'Kunci via TWS: AKTIF'
+             : 'Kunci via TWS: NONAKTIF (' + (!C.userEnabled ? 'dimatikan manual' : 'TWS tidak terdeteksi') + ')', want?'g':'y');
+  }
+}
+function maybeReload(){
+  if(!cfgDirty) return;
+  cfgDirty = false;
+  C.registered = []; C.regDone = false;
+  cfg = clone(saved); C.wasActive = null;
+  log('Config dimuat ulang');
+}
+function iteration(){
+  maybeReload(); pollDevice(); sync();
+  C.lastIter = performance.now(); render();
+}
+function schedule(){
+  clearTimeout(timer);
+  timer = setTimeout(()=>{ iteration(); schedule(); }, Math.max(.5, cfg.poll_interval_sec) * 1000);
+}
+function wake(){ iteration(); schedule(); }
+
+function toggle(){
+  C.userEnabled = !C.userEnabled;
+  log('Toggle manual: fitur ' + (C.userEnabled ? 'DINYALAKAN' : 'DIMATIKAN'), C.userEnabled?'g':'y');
+  wake();
+}
+
+// Aksi
+function lockPC(){
+  world.locked = true;
+  const d = new Date();
+  $('locktime').textContent = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function execute(b){
+  if(b.action === 'lock'){ lockPC(); log('Layar dikunci (trigger: ' + b.trigger + ')', 'g'); }
+  else if(b.action === 'hotkey'){
+    const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    if(/^win\+d$/i.test(b.keys)) $('win').hidden = true;
+    log("Kirim hotkey '" + b.keys + "' (trigger: " + b.trigger + ')');
+  }
+  else if(b.action === 'run'){ $('win').hidden = false; log("Jalankan '" + b.keys + "' (trigger: " + b.trigger + ')'); }
+  else if(b.action === 'toggle'){ toggle(); }
+  else log('Aksi tidak dikenal: ' + b.action, 'e');
+  render();
+}
+function fire(b){
+  const now = performance.now(), last = C.lastFire[b.trigger];
+  if(last !== undefined && now - last < b.cooldown_sec * 1000) return false;
+  C.lastFire[b.trigger] = now;
+  setTimeout(()=>execute(b), 0);
+  return true;
+}
+
+// Pemutar musik
+function passToPlayer(name){
+  if(name === 'next track'){ world.track++; world.playing = true; }
+  else if(name === 'previous track'){ world.track = Math.max(1, world.track - 1); world.playing = true; }
+  else if(name === 'play/pause media'){ world.playing = !world.playing; }
+}
+
+// Tombol media masuk dari earbuds
+function mediaKey(name){
+  const hits = C.registered.filter(b => b.trigger === name);
+  let note;
+  if(!hits.length){
+    passToPlayer(name);
+    note = isActive()
+      ? name + ': tidak ada binding aktif untuk tombol ini, diteruskan ke pemutar musik.'
+      : name + ': fitur nonaktif, tombol diteruskan ke pemutar musik.';
+  } else {
+    let fired = 0, pass = false;
+    hits.forEach(b => { if(fire(b)) fired++; if(!b.suppress) pass = true; });
+    if(pass) passToPlayer(name);
+    note = name + ': ' + (fired ? 'controller menjalankan aksi' : 'ditahan cooldown') +
+           (pass ? ', tombol tetap diteruskan ke pemutar musik.' : ', tombol ditahan (suppress), pemutar musik tidak terpengaruh.');
+  }
+  $('lastkey').textContent = note;
+  render();
+}
+const OUT_NAME = {spk:'Speaker laptop', tws:'Headphones (soundcore R560i)', iem:'Headset / IEM kabel'};
+const TRIGGERS = ['next track','previous track','play/pause media'];
+const ACTIONS = ['lock','hotkey','run','toggle'];
+let draft = clone(saved);
+
+function setPill(id, text, cls){ const p=$(id); p.className='pill '+cls; p.lastElementChild.textContent=text; }
+function render(){
+  setPill('p-dev', C.devicePresent?'Aktif':'Tidak aktif', C.devicePresent?'on':'off');
+  setPill('p-man', C.userEnabled?'ON':'OFF', C.userEnabled?'on':'bad');
+  const act = isActive() && C.regDone;
+  setPill('p-act', act?'AKTIF':'NONAKTIF', act?'on':'off');
+  setPill('p-reg', C.registered.length + ' binding', C.registered.length?'on':'off');
+  $('lock').hidden = !world.locked;
+  $('unlock').disabled = !world.locked;
+  const gdis = !world.tws || world.locked;
+  ['g1','g2','g3'].forEach(id => $(id).disabled = gdis);
+  $('out-tws').disabled = !world.tws;
+  $('row-tws').classList.toggle('off', !world.tws);
+  $('tws-small').textContent = world.tws ? 'Earbuds TWS, tersambung' : 'Tidak tersambung';
+  $('trk').textContent = 'Lagu ' + world.track;
+  $('trkstate').textContent = world.playing ? 'Sedang diputar' : 'Dijeda';
+}
+function renderCfg(){
+  const body = $('cfgbody'); body.textContent = '';
+  const sel = (opts, val, fn) => {
+    const s = document.createElement('select');
+    opts.forEach(o => { const op = document.createElement('option'); op.textContent = o; if(o===val) op.selected = true; s.appendChild(op); });
+    s.addEventListener('change', () => fn(s.value)); return s;
+  };
+  draft.bindings.forEach((b, i) => {
+    const tr = document.createElement('tr');
+    const cell = el => { const td = document.createElement('td'); td.appendChild(el); tr.appendChild(td); return td; };
+    const chk = (val, fn, label) => { const c = document.createElement('input'); c.type='checkbox'; c.checked = val; c.setAttribute('aria-label', label);
+      c.addEventListener('change', () => fn(c.checked)); return c; };
+    cell(chk(b.enabled, v => b.enabled = v, 'Aktif baris ' + (i+1)));
+    cell(sel(TRIGGERS, b.trigger, v => b.trigger = v));
+    const keysIn = document.createElement('input'); keysIn.type='text'; keysIn.size = 12; keysIn.value = b.keys;
+    keysIn.setAttribute('aria-label', 'Isi aksi baris ' + (i+1));
+    const syncKeys = () => { const need = b.action==='hotkey'||b.action==='run'; keysIn.disabled = !need;
+      keysIn.placeholder = b.action==='hotkey' ? 'win+d' : b.action==='run' ? 'notepad.exe' : '-'; };
+    keysIn.addEventListener('input', () => b.keys = keysIn.value);
+    cell(sel(ACTIONS, b.action, v => { b.action = v; syncKeys(); }));
+    cell(keysIn); syncKeys();
+    cell(chk(b.suppress, v => b.suppress = v, 'Suppress baris ' + (i+1)));
+    const cd = document.createElement('input'); cd.type='number'; cd.min=0; cd.step=0.5; cd.value = b.cooldown_sec;
+    cd.setAttribute('aria-label', 'Jeda baris ' + (i+1));
+    cd.addEventListener('input', () => b.cooldown_sec = Math.max(0, parseFloat(cd.value) || 0));
+    cell(cd);
+    body.appendChild(tr);
+  });
+}
+function saveCfg(){
+  saved = clone(draft); saved.require_default_output = $('req-def').checked;
+  cfgDirty = true; log('[File] tws_config.json disimpan', 'w');
+}
+
+// Event
+document.querySelectorAll('input[name=out]').forEach(r => r.addEventListener('change', () => {
+  world.output = r.value; log('[Windows] Output suara default: ' + OUT_NAME[r.value], 'w'); render();
+}));
+$('tws-conn').addEventListener('change', e => {
+  world.tws = e.target.checked;
+  if(world.tws){
+    world.output = 'tws'; $('out-tws').checked = true;
+    log('[Bluetooth] Earbuds R560i tersambung, output default pindah ke earbuds', 'w');
+  } else {
+    log('[Bluetooth] Earbuds R560i terputus', 'w');
+    if(world.output === 'tws'){ world.output = 'spk'; $('out-spk').checked = true; log('[Windows] Output suara default: ' + OUT_NAME.spk, 'w'); }
+  }
+  render();
+});
+$('req-def').addEventListener('change', () => { saveCfg(); });
+const gesture = (label, keyFn) => () => { const k = keyFn(); log('[Earbuds] ' + label + ' → tombol media "' + k + '"', 'w'); mediaKey(k); };
+$('g1').addEventListener('click', gesture('Ketuk 1x', () => 'play/pause media'));
+$('g2').addEventListener('click', gesture('Double-tap', () => $('g2map').value));
+$('g3').addEventListener('click', gesture('Ketuk 3x', () => 'previous track'));
+$('toggle').addEventListener('click', toggle);
+$('unlock').addEventListener('click', () => { world.locked = false; log('[Windows] Layar dibuka dengan PIN', 'w'); render(); });
+$('cfgsave').addEventListener('click', saveCfg);
+$('cfgreset').addEventListener('click', () => { draft = clone(DEFAULT_CFG); renderCfg(); saveCfg(); });
+$('clearlog').addEventListener('click', () => { $('log').textContent = ''; });
+document.addEventListener('keydown', e => { if(e.ctrlKey && e.altKey && e.key === 'F12'){ e.preventDefault(); toggle(); } });
+setInterval(() => {
+  const span = Math.max(.5, cfg.poll_interval_sec) * 1000;
+  $('pollbar').style.width = Math.min(100, (performance.now() - C.lastIter) / span * 100) + '%';
+}, 100);
+
+// Mulai
+world.output = 'tws'; $('out-tws').checked = true;
+log('TWS Lock Controller berjalan. Toggle: ' + cfg.toggle_hotkey + ' | Keluar: ctrl+alt+shift+f12');
+renderCfg(); iteration(); schedule();
+})();
+</script>
+
+</body></html>
