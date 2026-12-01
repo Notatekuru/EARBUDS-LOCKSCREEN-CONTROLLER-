@@ -149,11 +149,13 @@ python tws_lock_controller.py --config "C:\path\to\tws_config.json"
 
 ## 🖥️ Interactive simulator
 
-Open **[Simulator TWS Lock.html](Simulator%20TWS%20Lock.html)** in a modern browser.
+**[▶ Launch the live browser simulator](https://earbuds-lockscreen-controller.vercel.app/simulator/)** — open the hosted simulator directly in your browser. No installation or download is required.
+
+Prefer to run it locally? Open **[Simulator TWS Lock.html](Simulator%20TWS%20Lock.html)** in a modern browser.
 
 The simulator lets you switch between laptop speakers, Soundcore R560i earbuds, and a wired headset; connect or disconnect the simulated earbuds; try single-, double-, and triple-tap gestures; observe the simulated Windows lock screen and controller status; and edit sample action bindings in the simulator UI.
 
-The simulator is a front-end demonstration. It does **not** connect to Bluetooth, inspect real Windows audio devices, or lock your actual PC.
+The simulator is a front-end demonstration hosted on Vercel. It does **not** connect to Bluetooth, inspect real Windows audio devices, or lock your actual PC.
 
 ## 🔧 Troubleshooting
 
